@@ -248,8 +248,8 @@ export function installEarlyExclude(
         recursive: true,
       });
       watcher.on("change", (_eventType, filename) => {
-        if (!filename) return;
-        const rel = cleanVaultPath(`${dirKey}/${String(filename)}`);
+        if (typeof filename !== "string" || !filename) return;
+        const rel = cleanVaultPath(`${dirKey}/${filename}`);
         if (!rel) return;
         adapter.onFileChange(rel);
       });
@@ -306,8 +306,8 @@ export function installEarlyExclude(
     }
 
     rootWatcher.on("change", (_eventType, filename) => {
-      if (!filename) return;
-      const rel = cleanVaultPath(String(filename));
+      if (typeof filename !== "string" || !filename) return;
+      const rel = cleanVaultPath(filename);
       if (!rel) return;
       void maybeAttachNewTopLevelWatcher(rel);
       adapter.onFileChange(rel);
@@ -444,7 +444,7 @@ export function installEarlyExclude(
       wrap(methodName, (original) => {
         return async function (this: AdapterLike, ...args: unknown[]): Promise<unknown> {
           if (!active || this !== adapter) return original.apply(this, args);
-          const normClean = typeof args[1] === "string" ? cleanVaultPath(args[1]) : cleanVaultPath(String(args[0] ?? ""));
+          const normClean = typeof args[1] === "string" ? cleanVaultPath(args[1]) : typeof args[0] === "string" ? cleanVaultPath(args[0]) : "";
           const cached = normClean ? adapter.files[normClean] : undefined;
           const shouldSkip =
             matchesEitherPath((p) => matcher.shouldDropWatcherEvent(p), args[0], args[1]) ||

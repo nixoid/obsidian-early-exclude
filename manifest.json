@@ -1,7 +1,7 @@
 {
   "id": "early-exclude",
   "name": "Early Exclude",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.14.0",
   "description": "Excludes .gitignore, .obsidianignore, and custom patterns from Obsidian scanning, indexing, and OS file watching before vault load.",
   "author": "Andrii Zamovsky",

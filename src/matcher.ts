@@ -44,8 +44,8 @@ export class IgnoreMatcher {
   private readonly fileCache = new Map<string, boolean>();
   private readonly maxCacheEntries = 16384;
 
-  public constructor(sources: IgnoreSource[], configDir = ".obsidian") {
-    this.configDir = cleanVaultPath(configDir) || ".obsidian";
+  public constructor(sources: IgnoreSource[], configDir = "") {
+    this.configDir = cleanVaultPath(configDir);
     this.ig = ignore();
     this.loadedSources = [];
 
@@ -65,12 +65,14 @@ export class IgnoreMatcher {
   public isProtectedPath(rawPath: string): boolean {
     const clean = cleanVaultPath(rawPath);
     if (!clean) return true;
+    if (!this.configDir) return false;
     return isWithinDir(clean, this.configDir);
   }
 
   public isAncestorOfConfigDir(rawPath: string): boolean {
     const clean = cleanVaultPath(rawPath);
     if (!clean) return true;
+    if (!this.configDir) return false;
     return this.configDir.startsWith(clean + "/");
   }
 

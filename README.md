@@ -26,7 +26,7 @@ In Obsidian desktop, `app.plugins.initialize()` is awaited **before** `app.vault
 3. Enable **Early Exclude** and reload/reopen the vault.
 
 ### Manual
-1. Download `main.js` and `manifest.json` from the latest [GitHub Release](https://github.com/nixoid/obsidian-early-exclude/releases).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/nixoid/obsidian-early-exclude/releases).
 2. Copy them into `<vault>/.obsidian/plugins/early-exclude/`.
 3. Enable **Early Exclude** under **Settings → Community plugins** (or add `"early-exclude"` to `.obsidian/community-plugins.json`) and reload/reopen the vault.
 
@@ -51,6 +51,7 @@ Open **Settings → Early Exclude** to configure:
 
 ```bash
 npm install
+npm run lint    # eslint with eslint-plugin-obsidianmd
 npm run build   # tsc --noEmit + esbuild bundle -> main.js
 npm test        # unit tests (incl. git check-ignore parity), mock NodeFSAdapter + live fs.watch, and MetadataCache tests
 ```

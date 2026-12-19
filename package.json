@@ -1,6 +1,6 @@
 {
   "name": "obsidian-early-exclude",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Obsidian desktop plugin that excludes .gitignore, .obsidianignore, and custom patterns from scanning, indexing, and OS file watching before vault load.",
   "main": "main.js",
   "type": "module",
@@ -25,16 +25,23 @@
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "build:test-lib": "node esbuild.config.mjs --test-lib",
     "test": "npm run build:test-lib && node --test test/*.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "license": "MIT",
   "dependencies": {
     "ignore": "^7.0.3"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@types/node": "^22.0.0",
     "esbuild": "^0.25.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-obsidianmd": "0.4.2",
+    "globals": "17.15.0",
+    "jiti": "2.7.0",
     "obsidian": "latest",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "typescript-eslint": "8.76.0"
   }
 }

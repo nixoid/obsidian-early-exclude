@@ -90,7 +90,7 @@ export function installMetadataCachePatch(
   if (initDesc && !initDesc.configurable) return { stats, dispose: () => {} };
   if (!initDesc && !Object.isExtensible(mc)) return { stats, dispose: () => {} };
 
-  const originalInitialize = mc.initialize;
+  const originalInitialize = Reflect.get(mcRec, "initialize") as (this: MetadataCacheLike) => Promise<void>;
   let active = true;
 
   const wrappedInitialize = async function (this: MetadataCacheLike): Promise<void> {
@@ -99,7 +99,7 @@ export function installMetadataCachePatch(
     }
 
     const updateDesc = Object.getOwnPropertyDescriptor(mcRec, "updateRelatedLinks");
-    const originalUpdate = mc.updateRelatedLinks!;
+    const originalUpdate = Reflect.get(mcRec, "updateRelatedLinks") as (this: MetadataCacheLike, fileNames: string[]) => void;
     const collected = new Set<string>();
     let suspended = true;
 

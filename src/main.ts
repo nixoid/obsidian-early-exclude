@@ -5,11 +5,11 @@ import {
   Platform,
   Plugin,
   PluginSettingTab,
-  Setting,
+  type SettingDefinitionItem,
 } from "obsidian";
 import { installEarlyExclude, type PatchHandle, type RuntimeStats } from "./adapter-patch.ts";
-import { installMetadataCachePatch, type MetadataPatchHandle } from "./metadata-patch.ts";
 import { IgnoreMatcher, type IgnoreSource } from "./matcher.ts";
+import { installMetadataCachePatch, type MetadataPatchHandle } from "./metadata-patch.ts";
 import {
   DEFAULT_SETTINGS,
   normalizeSettings,
@@ -28,7 +28,11 @@ async function readVaultFileIfExists(
   relPath: string
 ): Promise<string> {
   try {
-    if (adapter.fsPromises && typeof adapter.fsPromises.readFile === "function" && typeof adapter.getFullRealPath === "function") {
+    if (
+      adapter.fsPromises &&
+      typeof adapter.fsPromises.readFile === "function" &&
+      typeof adapter.getFullRealPath === "function"
+    ) {
       return await adapter.fsPromises.readFile(adapter.getFullRealPath(relPath), "utf8");
     }
     if (await adapter.exists(relPath)) {
@@ -52,7 +56,7 @@ function detectPlatform(): string {
 
 export default class EarlyExcludePlugin extends Plugin {
   public settings: EarlyExcludeSettings = { ...DEFAULT_SETTINGS };
-  public matcher: IgnoreMatcher = new IgnoreMatcher([], ".obsidian");
+  public matcher: IgnoreMatcher = new IgnoreMatcher([]);
   public patchHandle: PatchHandle | null = null;
   public metadataPatchHandle: MetadataPatchHandle | null = null;
   public lateLoad = false;
@@ -62,7 +66,7 @@ export default class EarlyExcludePlugin extends Plugin {
     this.addSettingTab(new EarlyExcludeSettingTab(this.app, this));
 
     if (!(this.app.vault.adapter instanceof FileSystemAdapter)) {
-      new Notice("Early Exclude: desktop FileSystemAdapter is required.");
+      new Notice("Desktop file system adapter is required.");
       return;
     }
 
@@ -86,7 +90,7 @@ export default class EarlyExcludePlugin extends Plugin {
     if (this.app.workspace.layoutReady) {
       this.lateLoad = true;
       new Notice(
-        "Early Exclude enabled. Reload or reopen the vault so exclusions run before indexing and watching.",
+        "Reload or reopen the vault so exclusions run before indexing and watching.",
         8000
       );
       return;
@@ -107,7 +111,7 @@ export default class EarlyExcludePlugin extends Plugin {
     const stats = this.patchHandle.stats;
     if (stats.status === "unsupported" || stats.status === "error") {
       new Notice(
-        `Early Exclude inactive (${stats.status}): ${stats.errorMessage ?? "unknown error"}`,
+        `Exclusions inactive (${stats.status}): ${stats.errorMessage ?? "unknown error"}`,
         10000
       );
       console.error("[early-exclude]", stats.status, stats.errorMessage);
@@ -151,132 +155,141 @@ class EarlyExcludeSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  public override display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+  public override getControlValue(key: string): unknown {
+    return this.plugin.settings[key as keyof EarlyExcludeSettings];
+  }
 
-    containerEl.createEl("h2", { text: "Early Exclude" });
+  public override async setControlValue(key: string, value: unknown): Promise<void> {
+    (this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
+    await this.plugin.saveSettings();
+  }
 
-    const stats = this.plugin.getRuntimeStats();
-    const statusBox = containerEl.createDiv({ cls: "setting-item-description" });
-    statusBox.style.marginBottom = "1em";
-    statusBox.style.padding = "0.75em";
-    statusBox.style.borderRadius = "6px";
-    statusBox.style.background = "var(--background-secondary)";
+  public override getSettingDefinitions(): SettingDefinitionItem[] {
+    const configDir = this.app.vault.configDir;
 
-    if (this.plugin.lateLoad) {
-      statusBox.createEl("div", {
-        text: "Status: Waiting for vault reload (enabled after initial vault scan).",
-      });
-    } else if (!stats) {
-      statusBox.createEl("div", { text: "Status: Inactive (desktop adapter unavailable)." });
-    } else if (stats.status !== "active") {
-      statusBox.createEl("div", {
-        text: `Status: ${stats.status} — ${stats.errorMessage ?? ""}`,
-      });
-    } else {
-      statusBox.createEl("div", {
-        text: `Status: Active | Sources: ${
-          this.plugin.matcher.loadedSources.length > 0
-            ? this.plugin.matcher.loadedSources.join(", ")
-            : "none"
-        }`,
-      });
-      statusBox.createEl("div", {
-        text: `Skipped dirs: ${stats.skippedDirs} | Skipped pre-stat: ${stats.skippedEntriesBeforeStat} | Skipped files: ${stats.skippedFiles} | Dropped watch events: ${stats.droppedWatchEvents}`,
-      });
-      if (stats.scopedMacOsWatchActive) {
-        statusBox.createEl("div", {
-          text: `macOS watchers: ${stats.watchedTopLevelDirs.join(", ") || "(none)"} | Unwatched: ${stats.unwatchedTopLevelDirs.join(", ") || "(none)"}`,
-        });
-      }
-    }
+    return [
+      {
+        id: "status",
+        name: "Runtime status",
+        searchable: false,
+        render: (setting) => {
+          setting.settingEl.empty();
+          const statusBox = setting.settingEl.createDiv({ cls: "early-exclude-status" });
+          const stats = this.plugin.getRuntimeStats();
 
-    containerEl.createEl("p", {
-      text: "Rules use real .gitignore semantics (last match wins; excluded parent directories are never entered or watched). Rule changes take effect after reloading the vault.",
-      cls: "setting-item-description",
-    });
+          if (this.plugin.lateLoad) {
+            statusBox.createDiv({
+              text: "Status: Waiting for vault reload (enabled after initial vault scan).",
+            });
+          } else if (!stats) {
+            statusBox.createDiv({
+              text: "Status: Inactive (desktop adapter unavailable).",
+            });
+          } else if (stats.status !== "active") {
+            statusBox.createDiv({
+              text: `Status: ${stats.status} — ${stats.errorMessage ?? ""}`,
+            });
+          } else {
+            statusBox.createDiv({
+              text: `Status: Active | Sources: ${
+                this.plugin.matcher.loadedSources.length > 0
+                  ? this.plugin.matcher.loadedSources.join(", ")
+                  : "none"
+              }`,
+            });
+            statusBox.createDiv({
+              text: `Skipped dirs: ${stats.skippedDirs} | Skipped pre-stat: ${stats.skippedEntriesBeforeStat} | Skipped files: ${stats.skippedFiles} | Dropped watch events: ${stats.droppedWatchEvents}`,
+            });
+            if (stats.scopedMacOsWatchActive) {
+              statusBox.createDiv({
+                text: `macOS watchers: ${stats.watchedTopLevelDirs.join(", ") || "(none)"} | Unwatched: ${stats.unwatchedTopLevelDirs.join(", ") || "(none)"}`,
+              });
+            }
+          }
 
-    new Setting(containerEl)
-      .setName("Read .gitignore")
-      .setDesc("Automatically exclude paths matched by the vault root .gitignore (.obsidian is always protected).")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.useGitignore).onChange(async (value) => {
-          this.plugin.settings.useGitignore = value;
-          await this.plugin.saveSettings();
-        })
-      );
-
-    new Setting(containerEl)
-      .setName("Read .obsidianignore")
-      .setDesc("Read additional device-local gitignore patterns from .obsidianignore at the vault root.")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.useObsidianIgnore).onChange(async (value) => {
-          this.plugin.settings.useObsidianIgnore = value;
-          await this.plugin.saveSettings();
-        })
-      );
-
-    new Setting(containerEl)
-      .setName("Scope macOS OS watchers")
-      .setDesc("Replace the recursive root watcher with a non-recursive root watcher plus recursive watches only on non-ignored top-level folders.")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.scopeMacOsWatchers).onChange(async (value) => {
-          this.plugin.settings.scopeMacOsWatchers = value;
-          await this.plugin.saveSettings();
-        })
-      );
-
-    new Setting(containerEl)
-      .setName("Inline patterns")
-      .setDesc("Extra gitignore-style patterns (one per line), applied after .gitignore and .obsidianignore.")
-      .addTextArea((area) => {
-        area.setPlaceholder("node_modules/\ndist/\nbuild/\n*.tmp");
-        area.setValue(this.plugin.settings.patterns);
-        area.inputEl.rows = 6;
-        area.inputEl.style.width = "100%";
-        area.onChange(async (value) => {
-          this.plugin.settings.patterns = value;
-          await this.plugin.saveSettings();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName("Debug logging")
-      .setDesc("Log skipped directories, files, and dropped watcher events to the developer console.")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.debugLog).onChange(async (value) => {
-          this.plugin.settings.debugLog = value;
-          await this.plugin.saveSettings();
-        })
-      );
-
-    let resultEl: HTMLElement | null = null;
-    new Setting(containerEl)
-      .setName("Test active path")
-      .setDesc("Check how the currently loaded rules classify a vault-relative path.")
-      .addText((text) => {
-        text.setPlaceholder("node_modules/pkg/README.md");
-        text.onChange((value) => {
-          if (!resultEl) return;
-          const explanation = this.plugin.matcher.explain(value);
-          resultEl.setText(`${explanation.verdict.toUpperCase()} — ${explanation.detail}`);
-        });
-      });
-    resultEl = containerEl.createDiv({ cls: "setting-item-description" });
-    resultEl.style.marginTop = "-0.5em";
-    resultEl.style.marginBottom = "1em";
-
-    new Setting(containerEl)
-      .setName("Reload vault")
-      .setDesc("Re-run plugin initialization and vault scan with your saved settings.")
-      .addButton((button) =>
-        button
-          .setButtonText("Reload now")
-          .setCta()
-          .onClick(() => {
-            window.location.reload();
-          })
-      );
+          statusBox.createDiv({
+            cls: "early-exclude-test-result",
+            text: "Rules use .gitignore semantics (last match wins; excluded parent directories are never entered or watched). Rule changes apply after reloading the vault.",
+          });
+        },
+      },
+      {
+        name: "Read .gitignore",
+        desc: `Automatically exclude paths matched by the vault root .gitignore (${configDir} is always protected).`,
+        control: {
+          type: "toggle",
+          key: "useGitignore",
+          defaultValue: DEFAULT_SETTINGS.useGitignore,
+        },
+      },
+      {
+        name: "Read .obsidianignore",
+        desc: "Read additional device-local gitignore patterns from .obsidianignore at the vault root.",
+        control: {
+          type: "toggle",
+          key: "useObsidianIgnore",
+          defaultValue: DEFAULT_SETTINGS.useObsidianIgnore,
+        },
+      },
+      {
+        name: "Scope macOS file watchers",
+        desc: "Replace the recursive root watcher with a non-recursive root watcher plus recursive watches only on non-ignored top-level folders.",
+        control: {
+          type: "toggle",
+          key: "scopeMacOsWatchers",
+          defaultValue: DEFAULT_SETTINGS.scopeMacOsWatchers,
+        },
+      },
+      {
+        name: "Inline patterns",
+        desc: "Extra gitignore-style patterns (one per line), applied after .gitignore and .obsidianignore.",
+        control: {
+          type: "textarea",
+          key: "patterns",
+          placeholder: "node_modules/\ndist/\nbuild/\n*.tmp",
+          rows: 6,
+          defaultValue: DEFAULT_SETTINGS.patterns,
+        },
+      },
+      {
+        name: "Debug logging",
+        desc: "Log skipped directories, files, and dropped watcher events to the developer console.",
+        control: {
+          type: "toggle",
+          key: "debugLog",
+          defaultValue: DEFAULT_SETTINGS.debugLog,
+        },
+      },
+      {
+        id: "test-path",
+        name: "Test active path",
+        desc: "Check how the currently loaded rules classify a vault-relative path.",
+        render: (setting) => {
+          const resultEl = setting.descEl.createDiv({ cls: "early-exclude-test-result" });
+          setting.addText((text) => {
+            text.setPlaceholder("node_modules/pkg/README.md");
+            text.onChange((value) => {
+              const explanation = this.plugin.matcher.explain(value);
+              resultEl.setText(`${explanation.verdict.toUpperCase()} — ${explanation.detail}`);
+            });
+          });
+        },
+      },
+      {
+        id: "reload-vault",
+        name: "Reload vault",
+        desc: "Re-run plugin initialization and vault scan with your saved settings.",
+        render: (setting) => {
+          setting.addButton((button) =>
+            button
+              .setButtonText("Reload now")
+              .setCta()
+              .onClick(() => {
+                window.location.reload();
+              })
+          );
+        },
+      },
+    ];
   }
 }
